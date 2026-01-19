@@ -39,13 +39,15 @@ const createGameState = (players = [], mode = 'online') => {
       points: 0,
     })),
     dealerIndex: Math.floor(Math.random() * players.length),
-    round: 1,
-    phase: 'declaration',
+    round: 7, // primo turno: 7 carte
+    phase: 'declaration', // inizia con fase dichiarazione
     briscola: null,
     turnIndex: 0,
     mode,
     playersCount: players.length,
     deck: generateDeck(),
+
+    currentTrick: [], // <--- aggiungi questa riga
   };
 
   return game;

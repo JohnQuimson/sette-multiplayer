@@ -48,10 +48,30 @@
       </div>
 
       <!-- FASE DI GIOCO -->
-      <div v-else-if="gameState.phase === 'play'">
-        <h3>Fase di gioco iniziata!</h3>
+      <div v-if="gameState.phase === 'play'">
+        <h3>Fase di gioco</h3>
         <p>Turno di: {{ currentPlayer.name }}</p>
-        <!-- Qui poi gestiremo la logica delle carte giocate -->
+
+        <!-- Solo il giocatore di turno può giocare -->
+        <div v-if="isMyTurn">
+          <p>La tua mano:</p>
+          <div>
+            <button
+              v-for="(card, index) in myHand"
+              :key="card.suit + card.value + index"
+              @click="playCard(card)"
+            >
+              {{ card.value }}{{ card.suit }}
+            </button>
+          </div>
+        </div>
+
+        <h4>Carte giocate questa mano:</h4>
+        <ul>
+          <li v-for="c in gameState.currentTrick || []" :key="c.playerId">
+            {{ getPlayerName(c.playerId) }}: {{ c.card.value }}{{ c.card.suit }}
+          </li>
+        </ul>
       </div>
     </div>
   </div>
@@ -66,10 +86,10 @@ export default {
     const roomCode = ref('');
     const logs = ref([]);
     const gameState = ref(null);
-
     const myDeclaration = ref(0);
     const forbiddenDeclaration = ref(null);
 
+    // --- JOIN / START ---
     const joinRoom = () => {
       if (!roomCode.value) return;
       socket.emit('join_room', roomCode.value);
@@ -96,44 +116,57 @@ export default {
         roomCode: roomCode.value,
         tricks: myDeclaration.value,
       });
-      myDeclaration.value = 0; // reset input
+      myDeclaration.value = 0;
     };
 
+    // --- GIOCO CARTE ---
+    const playCard = (card) => {
+      socket.emit('play_card', {
+        roomCode: roomCode.value,
+        card,
+      });
+    };
+
+    const getPlayerName = (id) => {
+      const p = gameState.value.players.find((pl) => pl.id === id);
+      return p ? p.name : id;
+    };
+
+    // --- COMPUTED ---
+    const currentPlayer = computed(
+      () => gameState.value?.players[gameState.value.turnIndex]
+    );
+    const isMyTurn = computed(() => currentPlayer.value?.id === socket.id);
+
+    const myHand = computed(
+      () => gameState.value?.players.find((p) => p.id === socket.id)?.hand || []
+    );
+
+    const handLength = computed(() => myHand.value.length);
+    const dealerName = computed(() => {
+      const dealer = gameState.value?.players[gameState.value.dealerIndex];
+      return dealer ? dealer.name : '-';
+    });
+
+    // --- SOCKET LISTENERS ---
     onMounted(() => {
       socket.on('connect', () => {
         logs.value.push(`Connesso al server: ${socket.id}`);
       });
 
       socket.on('game_state', (state) => {
+        console.log(
+          'GameState ricevuto:',
+          state.players.map((p) => ({ id: p.id, hand: p.hand }))
+        );
         logs.value.push('GameState aggiornato');
         gameState.value = state;
-
-        // reset input se non è il nostro turno
-        if (currentPlayer.value?.id !== socket.id) {
-          myDeclaration.value = 0;
-          forbiddenDeclaration.value = null;
-        }
       });
 
       socket.on('dealer_penalty', (forbidden) => {
         forbiddenDeclaration.value = forbidden;
-        // reset input se coincide con la penitenza
         if (myDeclaration.value === forbidden) myDeclaration.value = 0;
       });
-    });
-
-    // --- Computed ---
-    const currentPlayer = computed(
-      () => gameState.value?.players[gameState.value.turnIndex]
-    );
-    const isMyTurn = computed(() => currentPlayer.value?.id === socket.id);
-    const myHand = computed(
-      () => gameState.value?.players.find((p) => p.id === socket.id)?.hand || []
-    );
-    const handLength = computed(() => myHand.value.length);
-    const dealerName = computed(() => {
-      const dealer = gameState.value?.players[gameState.value.dealerIndex];
-      return dealer ? dealer.name : '-';
     });
 
     return {
@@ -145,10 +178,13 @@ export default {
       myDeclaration,
       forbiddenDeclaration,
       submitDeclaration,
+      playCard,
+      getPlayerName,
       currentPlayer,
       isMyTurn,
       handLength,
       dealerName,
+      myHand,
     };
   },
 };

@@ -1,50 +1,36 @@
 // server/src/game/dealCards.js
 
-function shuffle(deck) {
-  return deck
-    .map((c) => ({ ...c, sort: Math.random() }))
-    .sort((a, b) => a.sort - b.sort)
-    .map((c) => ({ suit: c.suit, value: c.value }));
-}
-
 function dealCards(game) {
-  const numPlayers = game.players.length;
+  // usa direttamente game.deck
+  shuffle(game.deck);
 
-  // determina quante carte per round
-  // round 1 → 7 carte, round 2 → 6, ... round 7 → 1, round 8 → 2 ... round 14 → 7
-  let round = game.round;
-  let cardsPerPlayer;
-  if (round <= 7) {
-    cardsPerPlayer = 8 - round; // 7,6,5,4,3,2,1
-  } else {
-    cardsPerPlayer = round - 7 + 1; // 1,2,3,4,5,6,7
+  const numPlayers = game.players.length;
+  const cardsPerPlayer = 7; // primo turno: 7 carte
+
+  for (let i = 0; i < numPlayers; i++) {
+    // prendi le prime cardsPerPlayer carte e assegnale al giocatore
+    game.players[i].hand = game.deck.splice(0, cardsPerPlayer);
+    console.log(
+      `Giocatore ${game.players[i].name} riceve:`,
+      game.players[i].hand
+    );
   }
 
-  // mescola il mazzo
-  const shuffled = shuffle(game.deck.slice());
+  // briscola casuale dal mazzo rimanente
+  const randomIndex = Math.floor(Math.random() * game.deck.length);
+  game.briscola = game.deck[randomIndex];
+  console.log('Briscola:', game.briscola);
 
-  // distribuisce le carte
-  let cardIndex = 0;
-  game.players.forEach((player) => {
-    player.hand = shuffled.slice(cardIndex, cardIndex + cardsPerPlayer);
-    cardIndex += cardsPerPlayer;
-    // reset dichiarazioni e prese
-    player.declaration = null;
-    player.tricks = 0;
-  });
+  // il mazzo rimane aggiornato nel gameState
+  console.log('Carte rimaste nel mazzo:', game.deck.length);
+}
 
-  // briscola: carta successiva del mazzo
-  game.briscola = shuffled[cardIndex];
-  cardIndex++;
-
-  // aggiorna deck rimanente
-  game.deck = shuffled.slice(cardIndex);
-
-  // imposta il turno del primo giocatore (quello dopo il dealer)
-  game.turnIndex = (game.dealerIndex + 1) % numPlayers;
-  game.phase = 'declaration';
-
-  return game;
+// semplice shuffle
+function shuffle(array) {
+  for (let i = array.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [array[i], array[j]] = [array[j], array[i]];
+  }
 }
 
 module.exports = { dealCards };
